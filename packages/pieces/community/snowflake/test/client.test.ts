@@ -77,4 +77,9 @@ describe('client', () => {
     await expect(Reflect.apply(validate, undefined, [{ auth: { access_token: 't', props: { account: 'a' } }, server: {} }])).resolves.toEqual({ valid: true });
     expect(state.lastOptions).toMatchObject({ authenticator: 'OAUTH', token: 't' });
   });
+
+  it('requests a token bound to the connection role', () => {
+    expect(snowflakeOAuth2Auth.scope).toContain('session:role:{role}');
+    expect(snowflakeOAuth2Auth.props?.['role'].required).toBe(true);
+  });
 });

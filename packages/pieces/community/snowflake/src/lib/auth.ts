@@ -33,13 +33,12 @@ CREATE SECURITY INTEGRATION "activepieces"
   OAUTH_CLIENT_TYPE = 'CONFIDENTIAL'
   OAUTH_REDIRECT_URI = 'https://cloud.activepieces.com/redirect'
   ENABLED = TRUE
-  OAUTH_ISSUE_REFRESH_TOKENS = TRUE
-  OAUTH_USE_SECONDARY_ROLES = IMPLICIT;
+  OAUTH_ISSUE_REFRESH_TOKENS = TRUE;
 \`\`\`
 
 > Replace the redirect URI with the one shown on your Activepieces OAuth connection page.
 >
-> \`OAUTH_USE_SECONDARY_ROLES = IMPLICIT\` lets the access token use any role granted to the user. Without it, the token is bound to the user's default Snowflake role and the **Default Role** field below will be ignored.
+> The access token is bound to the **Role** you set below, which must be granted to the Snowflake user who connects.
 
 ---
 
@@ -64,10 +63,10 @@ Copy the **Account Identifier** (e.g. \`xy12345.us-east-1\` or \`orgname-account
 
 ### Step 4 — Connect
 
-Enter the **Client ID** and **Client Secret** in the Activepieces OAuth2 settings for this connection, fill in the **Account Identifier** below, then click **Connect**.`,
+Enter the **Client ID** and **Client Secret** in the Activepieces OAuth2 settings for this connection, fill in the **Account Identifier** and **Role** below, then click **Connect**.`,
   authUrl: 'https://{account}.snowflakecomputing.com/oauth/authorize',
   tokenUrl: 'https://{account}.snowflakecomputing.com/oauth/token-request',
-  scope: ['refresh_token'],
+  scope: ['refresh_token', 'session:role:{role}'],
   pkce: false,
   authorizationMethod: OAuth2AuthorizationMethod.BODY,
   required: true,
@@ -91,10 +90,10 @@ Enter the **Client ID** and **Client Secret** in the Activepieces OAuth2 setting
         'Optional. Default virtual warehouse. Find names under **Admin → Warehouses**.',
     }),
     role: Property.ShortText({
-      displayName: 'Default Role',
-      required: false,
+      displayName: 'Role',
+      required: true,
       description:
-        'Optional. Default security role. Find names under **Admin → Users & Roles → Roles**.',
+        'Security role the connection runs as, granted to the user who connects. Find names under **Admin → Users & Roles → Roles**.',
     }),
   },
   validate: async ({ auth }) => {
