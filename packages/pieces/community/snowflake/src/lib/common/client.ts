@@ -252,7 +252,7 @@ const CONNECTION_ERROR_HINTS: Record<string, string> = {
   '401001': ACCOUNT_IDENTIFIER_HINT,
   '401002': ACCOUNT_IDENTIFIER_HINT,
   '390189':
-    'The role in your connection is not granted to this user. Leave Default Role empty or pick a granted role.',
+    'The role in your connection is not granted to this user. Pick a role granted to this user.',
   '390201':
     'The default database or warehouse in your connection does not exist or is not authorized for this role.',
 };

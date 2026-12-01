@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Snowflake 0.5.0: OAuth connections need a Role
+
+The OAuth connection's **Role** field is now required, and the access token is bound to that role. Before, the token used the connecting user's default Snowflake role, so a different role in the connection failed with "Role ... is not granted to this user". The setup instructions no longer recommend `OAUTH_USE_SECONDARY_ROLES = IMPLICIT`.
+
+#### What you need to do
+
+Existing OAuth connections keep working. When you reconnect one, fill in **Role** with a role granted to the user who connects.
+
 #### Google Drive 0.14.0: file triggers, downloads and search across shared drives
 
 From Google Drive 0.14.0, the **New File** trigger with **Include File Content** on fires for a file whose download fails. That run has a `contentError` field with the reason instead of `content`. Before, one failed download (for example a Google Form, which Drive can't download) failed the whole poll, and every new file in that poll was lost. The trigger's output can now carry the `content` and `contentError` keys.
