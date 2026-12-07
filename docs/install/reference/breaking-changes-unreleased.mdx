@@ -8,6 +8,12 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### App event webhooks now require a valid signature
+
+`POST /v1/app-events/:piece` now verifies the request signature for Slack, Square, Intercom and Facebook Leads, using the secret for that piece in `AP_APP_WEBHOOK_SECRETS`. Unsigned or wrongly signed requests, and requests for a piece with no secret configured, now get `401` and trigger nothing. Before, they were accepted. This includes Slack's `url_verification` challenge. Microsoft Teams Bot is not affected, and neither is the Facebook Leads GET handshake.
+
+**What you need to do:** make sure `AP_APP_WEBHOOK_SECRETS` has the signing secret of each of these pieces you use, for example `{"@activepieces/piece-slack":{"webhookSecret":"<Slack signing secret>"}}`.
+
 #### Google Drive 0.14.0: file triggers, downloads and search across shared drives
 
 From Google Drive 0.14.0, the **New File** trigger with **Include File Content** on fires for a file whose download fails. That run has a `contentError` field with the reason instead of `content`. Before, one failed download (for example a Google Form, which Drive can't download) failed the whole poll, and every new file in that poll was lost. The trigger's output can now carry the `content` and `contentError` keys.
