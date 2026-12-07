@@ -1,17 +1,20 @@
-import { ActivepiecesError, apId, assertNotNullOrUndefined, ErrorCode, isNil } from '@activepieces/core-utils'
+import { ActivepiecesError, apId, assertNotNullOrUndefined, ErrorCode, isNil, tryCatchSync } from '@activepieces/core-utils'
 import { facebookLeads } from '@activepieces/piece-facebook-leads'
 import { intercom } from '@activepieces/piece-intercom'
 import { microsoftTeamsBot } from '@activepieces/piece-microsoft-teams-bot'
 import { slack } from '@activepieces/piece-slack'
 import { square } from '@activepieces/piece-square'
-import { Piece, PieceAuthProperty } from '@activepieces/pieces-framework'
+import { EventPayload, Piece, PieceAuthProperty } from '@activepieces/pieces-framework'
 import { FlowStatus, LATEST_JOB_DATA_SCHEMA_VERSION, RunEnvironment, WorkerJobType } from '@activepieces/shared'
 import { FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
+import { webhookSecretsUtils } from '../../flags/webhook-secrets-util'
 import { flowService } from '../../flows/flow/flow.service'
 import { domainHelper } from '../../helper/domain-helper'
+import { system } from '../../helper/system/system'
+import { AppSystemProp } from '../../helper/system/system-props'
 import { rejectedPromiseHandler } from '../../helper/promise-handler'
 import { projectService } from '../../project/project-service'
 import { WebhookFlowVersionToRun, webhookService } from '../../webhooks/webhook.service'
@@ -33,6 +36,22 @@ const pieceNames: Record<string, string> = {
     'facebook-leads': '@activepieces/piece-facebook-leads',
     intercom: '@activepieces/piece-intercom',
     'microsoft-teams-bot': '@activepieces/piece-microsoft-teams-bot',
+}
+
+function isSignatureCheckSkipped({ pieceUrl, method }: { pieceUrl: string, method: string }): boolean {
+    if (pieceUrl === 'microsoft-teams-bot') {
+        return true
+    }
+    return pieceUrl === 'facebook-leads' && method === 'GET'
+}
+
+function isRequestSigned({ piece, appName, appWebhookUrl, payload }: IsRequestSignedParams): boolean {
+    const webhookSecret = webhookSecretsUtils.parseWebhookSecrets(system.getOrThrow(AppSystemProp.APP_WEBHOOK_SECRETS))[appName]?.webhookSecret
+    if (isNil(webhookSecret) || webhookSecret === '' || isNil(piece.events)) {
+        return false
+    }
+    const { data: isValid, error } = tryCatchSync(() => piece.events?.verify({ appWebhookUrl, payload, webhookSecret }) ?? false)
+    return isNil(error) && isValid
 }
 
 export const appEventRoutingModule: FastifyPluginAsyncZod = async (app) => {
@@ -80,6 +99,17 @@ export const appEventRoutingController: FastifyPluginAsyncZod = async (
             }
             const appName = pieceNames[pieceUrl]
             assertNotNullOrUndefined(piece.events, 'Event is possible in this piece')
+            if (isSignatureCheckSkipped({ pieceUrl, method: request.method })) {
+                request.log.warn({ piece: pieceUrl }, '[AppEventRoutingController#event] signature verification skipped for this piece')
+            }
+            else {
+                const appWebhookUrl = await domainHelper.getPublicApiUrl({ path: `/v1/app-events/${pieceUrl}` })
+                const isSignatureValid = isRequestSigned({ piece, appName, appWebhookUrl, payload })
+                if (!isSignatureValid) {
+                    request.log.warn({ piece: pieceUrl }, '[AppEventRoutingController#event] rejected request with a missing or invalid signature')
+                    return requestReply.status(StatusCodes.UNAUTHORIZED).send({})
+                }
+            }
             const { reply, event, identifierValue } = piece.events.parseAndReply({
                 payload,
                 server: {
@@ -152,4 +182,11 @@ export const appEventRoutingController: FastifyPluginAsyncZod = async (
             return requestReply.status(StatusCodes.OK).send({})
         },
     )
+}
+
+type IsRequestSignedParams = {
+    piece: Piece<PieceAuthProperty | PieceAuthProperty[] | undefined>
+    appName: string
+    appWebhookUrl: string
+    payload: EventPayload
 }
